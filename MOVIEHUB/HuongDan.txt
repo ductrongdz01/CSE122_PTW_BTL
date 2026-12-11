@@ -1,0 +1,727 @@
+# Hướng dẫn xây dựng website “Khám phá phim ảnh & Danh sách xem sau” theo từng bước
+ 
+Đây là hướng dẫn chi tiết để bạn – một sinh viên mới học – phát triển **dự án MovieHub** (khám phá phim và quản lý Watchlist) bằng **HTML thuần, CSS thuần, Bootstrap**, **JavaScript thuần**, sử dụng **Public RESTful API phim** (TMDb hoặc OMDb) và **Firebase Authentication + Cloud Firestore**. Hướng dẫn được chia thành các phần nhỏ, đầy đủ từ **cài đặt môi trường** đến **chạy web hoàn chỉnh**, kèm ví dụ mã nguồn mẫu và dẫn chứng từ tài liệu chính thức. 
+ 
+:::note
+**Lưu ý quan trọng:** Một số công nghệ như PHP, MySQL, Node.js, React/Vue, TypeScript không được phép sử dụng. Bạn chỉ dùng HTML “cơ bản” đã học, CSS thuần, Bootstrap theo phiên bản được giảng viên yêu cầu, và JavaScript cơ bản (DOM, event, fetch, async/await, …). API phim có thể là **TMDb (The Movie Database)** hoặc **OMDb (Open Movie Database)** – đều yêu cầu `API Key`. Firebase chỉ dùng Authentication và Firestore để lưu dữ liệu người dùng. Mọi kĩ thuật nâng cao (server-side code, thư viện phức tạp) đều không cần thiết.  
+:::
+ 
+## 1. Giới thiệu dự án và công nghệ
+ 
+- **Tên dự án:** MovieHub – Khám phá phim và quản lý danh sách xem sau.
+- **Chủ đề:** Ứng dụng web front-end; gọi dữ liệu phim từ REST API công khai; lưu trữ dữ liệu cá nhân trên Firebase.
+- **Trang web chính:** gồm 9 trang HTML (index, login, register, movies, movie-detail, watchlist, watched, recommendations, profile) như đề bài.
+- **Mục tiêu:** Hiển thị phim thịnh hành, tìm kiếm và lọc theo thể loại/năm, xem chi tiết và trailer, quản lý “Watchlist” và “Watched” của từng người dùng, cùng thống kê cá nhân.
+ 
+**Công nghệ sử dụng:**
+ 
+- **HTML thuần:** Tạo cấu trúc nội dung (tag, form, table, layout).
+- **CSS thuần:** Tùy chỉnh giao diện, hiệu ứng; ưu tiên Flexbox/Grid để responsive. Dùng thêm Bootstrap (theo phiên bản giảng viên yêu cầu) để tận dụng sẵn các class và thành phần.
+- **Bootstrap:** Chỉ dùng qua **CDN** hoặc file tải về, theo đúng phiên bản giảng viên yêu cầu (ví dụ Bootstrap 4 nếu giáo trình dùng, hoặc 5 nếu cho phép). Không dùng bất kỳ framework CSS nào khác.
+- **JavaScript thuần:** Xử lý tương tác, gọi API, DOM, localStorage; không dùng framework JS nào.
+- **API phim công khai:** TMDb (miễn phí phi thương mại, có giới hạn rate, yêu cầu ghi nguồn) hoặc OMDb (miễn phí có giới hạn 1000 lần/ngày, yêu cầu key). Xem so sánh bên dưới.
+- **Firebase:** Dùng Authentication (Email/Password) để quản lý đăng nhập người dùng, và Cloud Firestore để lưu dữ liệu “Watchlist”, “Watched” và đánh giá phim của mỗi người dùng (phân tách theo UID). Sử dụng SDK Web (CDN hoặc module).
+- **Công cụ phát triển:** VS Code (gợi ý), Live Server extension để chạy trang trên `http://localhost`.
+ 
+**Không dùng:** PHP/Node.js/MySQL, không backend server riêng; không các framework SPA; không TypeScript; không Tailwind hay các thư viện thay thế.
+ 
+## 2. So sánh TMDb và OMDb
+ 
+Để lấy dữ liệu phim, bạn có thể chọn **TMDb** hoặc **OMDb**. Mỗi dịch vụ có ưu nhược điểm:
+ 
+- **TMDb (The Movie Database):** 
+  - Cung cấp dữ liệu phong phú (phim, TV, diễn viên, trailer, hình ảnh poster/backdrop,…).  
+  - Miễn phí cho mục đích phi thương mại khi ghi nguồn (phải hiện thị logo hoặc thông báo gốc như hướng dẫn).  
+  - Dữ liệu do cộng đồng đóng góp, JSON trả về rất đầy đủ. Hỗ trợ nhiều ngôn ngữ (metadata, phụ đề,…).  
+  - Không giới hạn gọi API (ngoài rate limit cho phi thương mại). Cần đăng ký tài khoản lấy **API Key (V3)** hoặc **Bearer Token (V4)**. TMDb khuyến khích dùng Bearer Token để giấu trong header.  
+  - Yêu cầu “credit” TMDb bằng cách hiển thị dòng **"This product uses the TMDB API but is not endorsed or certified by TMDB."** ở phần about/credits.  
+ 
+- **OMDb (Open Movie Database):** 
+  - Cung cấp dữ liệu cơ bản về phim (theo IMDb) qua title hoặc ID; trả kết quả JSON hoặc XML. Đơn giản, dễ dùng.  
+  - Cần **API key** (miễn phí khi donate hoặc patron). Giới hạn ~1000 requests/ngày theo bản miễn phí. API trả ít trường hơn TMDb và không có trailer hay hình ảnh độ phân giải cao (poster độ phân giải trung bình; ảnh HDR hay logo chỉ cho patron).  
+  - Dữ liệu lấy từ IMDb cộng đồng, được cấp phép CC BY-NC 4.0 (chỉ phi thương mại).  
+  - Không yêu cầu credit hiển thị, nhưng API key và poster API có giới hạn (poster API chỉ cho Patron).  
+ 
+**Kết luận:** Đề tài của bạn yêu cầu “hiển thị trailer, diễn viên, poster lớn, lọc thể loại…”, nên **TMDb** phù hợp hơn. Nó miễn phí cho học sinh và có dữ liệu phong phú (xem ví dụ trailer, video), dù phải đảm bảo ghi nguồn. OMDb chỉ nên dùng nếu không lấy được TMDb, hoặc chỉ cần tìm nhanh thông tin cơ bản (ví dụ, tìm theo IMDb ID). Trong hướng dẫn này, ta sẽ ưu tiên **TMDb** (có thể kết hợp OMDb nếu cần, nhưng không cần thiết).
+ 
+## 3. Cài đặt môi trường phát triển
+ 
+### 3.1. Tạo thư mục dự án và mở VSCode
+ 
+1. **Tạo thư mục:** Trên máy tính, tạo thư mục mới (ví dụ `MOVIEHUB`). 
+2. **VSCode:** Mở VSCode, chọn *File → Open Folder*, chọn thư mục vừa tạo. 
+3. **Live Server:** Cài đặt extension *Live Server* (Ritwick Dey) qua Marketplace. Live Server giúp chạy trang web local và tự reload khi chỉnh sửa.
+ 
+Không chạy file HTML bằng cách nhấp đôi, vì khi dùng module JS hoặc Firebase SDK qua CDN cần chạy server local. Sau khi xong setup, bạn có thể nhấn chuột phải `index.html → Open with Live Server` để chạy tại `http://127.0.0.1:5500/`.
+ 
+### 3.2. Tạo cấu trúc thư mục
+ 
+Tổ chức thư mục ngay từ đầu giúp tái sử dụng mã và tránh lặp. Tạo trong `MOVIEHUB/` các thư mục con sau:
+ 
+```text
+MOVIEHUB/
+│
+├── index.html
+├── login.html
+├── register.html
+├── movies.html
+├── movie-detail.html
+├── watchlist.html
+├── watched.html
+├── recommendations.html
+├── profile.html
+│
+├── css/
+│   ├── global.css       # CSS chung (font, màu, bố cục)
+│   ├── components.css   # CSS cho các thành phần dùng lại (navbar, footer, card)
+│   ├── home.css         # CSS đặc thù (nếu cần) cho trang index
+│   ├── movies.css       # CSS đặc thù cho trang movies/detail
+│   └── responsive.css   # Media queries cho responsive
+│
+├── js/
+│   ├── firebase/
+│   │   ├── firebase-config.js  # cấu hình Firebase (initializeApp)
+│   │   ├── auth.js             # các hàm đăng nhập/đăng ký, signOut
+│   │   └── firestore.js        # các hàm CRUD Firestore (watchlist, watched, rating)
+│   │
+│   ├── api/
+│   │   └── tmdb-api.js         # hàm gọi API TMDb (fetchMovie, search, getDetails, etc)
+│   │
+│   ├── components/
+│   │   ├── navbar.js           # tạo và chèn Navbar
+│   │   ├── footer.js           # tạo Footer
+│   │   ├── movie-card.js       # tạo thẻ phim (title, poster, rating)
+│   │   └── notifications.js    # thông báo lỗi hoặc thành công (nếu cần)
+│   │
+│   ├── pages/
+│   │   ├── home.js
+│   │   ├── login.js
+│   │   ├── register.js
+│   │   ├── movies.js
+│   │   ├── movie-detail.js
+│   │   ├── watchlist.js
+│   │   ├── watched.js
+│   │   ├── recommendations.js
+│   │   └── profile.js
+│   │
+│   └── utils/
+│       ├── helpers.js         # hàm chung (format date, validate input...)
+│       └── storage.js         # lưu trữ tạm (localStorage nếu cần)
+│
+├── assets/
+│   ├── images/   # lưu hình ảnh tĩnh (logo, background)
+│   ├── icons/    # icon (SVG hoặc PNG)
+│   └── logo/     # logo trang (nếu có)
+│
+└── README.md
+```
+ 
+- **global.css**: định nghĩa font chung, màu, layout cơ bản.
+- **components.css**: style cho Navbar, Footer, Cards dùng lại.
+- **responsive.css**: media queries cho màn hình nhỏ (≤480px).
+- **firebase-config.js**: chứa `firebase.initializeApp({...})` với config từ console.
+- **auth.js**: hàm `register()`, `login()`, `logout()`, `observeAuth()`.
+- **firestore.js**: hàm thêm/xóa phim vào Watchlist/Watched/Rating.
+- **tmdb-api.js**: tất cả hàm tương tác TMDb (ví dụ `fetchTrending()`, `fetchSearch(query)`, `fetchMovieDetails(id)`, `fetchMovieCast(id)`).
+- **navbar.js/footer.js**: tạo DOM cho navbar và footer, để tái sử dụng.
+- **movie-card.js**: tạo DOM cho card phim (title, poster, action buttons).
+- **pages/*.js**: script chính cho mỗi trang, ví dụ `index.html` sẽ load `home.js`.
+ 
+**Quan trọng:** Không viết tất cả code vào 1 file; không copy/paste lặp CSS/JS. Tái sử dụng càng nhiều càng tốt. Ví dụ, `navbar.js` có thể được gọi từ tất cả các trang. 
+ 
+> **Ví dụ tạo file:** Trong VSCode, nhấn phải vào thư mục `js/firebase`, chọn *New File*, đặt tên `firebase-config.js`, và tương tự cho các file khác. Mỗi khi thêm file, lưu vào đúng thư mục.
+ 
+### 3.3. Thêm Bootstrap và các thư viện
+ 
+- **Bootstrap:** Hỏi giảng viên dùng phiên bản nào. Giả sử dùng **Bootstrap 4** (nếu giáo trình cũ), thì trong `<head>` của mỗi trang thêm:
+  ```html
+  <link rel="stylesheet" href="https://maxcdn.bootstrapcdn.com/bootstrap/4.0.0/css/bootstrap.min.css">
+  ```
+  và trước `</body>` thêm JS:
+  ```html
+  <script src="https://code.jquery.com/jquery-3.2.1.slim.min.js"></script>
+  <script src="https://maxcdn.bootstrapcdn.com/bootstrap/4.0.0/js/bootstrap.min.js"></script>
+  ```
+  Nếu là **Bootstrap 5**, dùng CDN tương ứng (thường chỉ cần `<link>` và `<script>` của bootstrap, không cần jQuery).  
+  **Ghi chú:** Vì yêu cầu “Bootstrap thường (không mặc định Bootstrap 5)”, bạn nên hỏi kỹ giảng viên. Dùng đúng CDN của phiên bản được dạy.  
+- **Các thư viện khác:** 
+  - **Firebase SDK:** Thêm các `<script>` CDN trong `<head>` (hoặc `<body>`). Ví dụ:
+    ```html
+    <!-- Firebase App (cốt lõi) -->
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app.js"></script>
+    <!-- Firebase Auth -->
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth.js"></script>
+    <!-- Firebase Firestore -->
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js"></script>
+    ```
+    Lưu ý kiểm tra phiên bản mới nhất trên tài liệu Firebase.  
+  - **Icon library (tuỳ chọn):** có thể dùng **Font Awesome** hoặc **Bootstrap Icons** nếu muốn biểu tượng đẹp. Thêm theo CDN nếu dùng.
+ 
+- **Bootstrap Icons / Font:** Bạn có thể thêm Google Fonts và thư viện icon sau:
+  ```html
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto&display=swap">
+  <link rel="stylesheet" href="https://maxcdn.bootstrapcdn.com/font-awesome/4.7.0/css/font-awesome.min.css">
+  ```
+  (tùy chọn, không bắt buộc).
+ 
+Kết quả bước này: có thư mục sạch `MOVIEHUB/` với 9 file HTML trống và thư mục css/js/assets có cấu trúc. Mỗi trang HTML ban đầu chỉ có thẻ `<head>` cơ bản và `<body>`. Ví dụ nội dung `index.html` đầu tiên:
+ 
+```html
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>MovieHub - Trang chủ</title>
+  <!-- Bootstrap CSS -->
+  <link rel="stylesheet" href="https://maxcdn.bootstrapcdn.com/bootstrap/4.0.0/css/bootstrap.min.css">
+  <!-- CSS chung -->
+  <link rel="stylesheet" href="css/global.css">
+  <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/home.css">
+</head>
+<body>
+  <!-- Navbar and content go here -->
+ 
+  <!-- Bootstrap JS (v4) -->
+  <script src="https://code.jquery.com/jquery-3.2.1.slim.min.js"></script>
+  <script src="https://maxcdn.bootstrapcdn.com/bootstrap/4.0.0/js/bootstrap.min.js"></script>
+  <!-- Firebase SDKs -->
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js"></script>
+  <!-- Các file JS chung -->
+  <script src="js/firebase/firebase-config.js"></script>
+  <script src="js/firebase/auth.js"></script>
+  <script src="js/firebase/firestore.js"></script>
+  <script src="js/api/tmdb-api.js"></script>
+  <script src="js/components/navbar.js"></script>
+  <script src="js/components/footer.js"></script>
+  <script src="js/pages/home.js"></script>
+</body>
+</html>
+```
+ 
+Bạn chưa cần viết nội dung chi tiết ngay, chỉ đảm bảo cấu trúc folder/file đúng. **Chạy thử:** Mở `index.html` bằng Live Server và kiểm tra Developer Console (F12) có lỗi hay không. Nếu không có lỗi (ví dụ 404 file), bước đầu thành công.
+ 
+---
+ 
+## 4. Cài đặt và cấu hình API phim
+ 
+### 4.1. Đăng ký lấy API Key TMDb
+ 
+1. Vào trang **TheMovieDB** (https://www.themoviedb.org/) và đăng ký tài khoản (cần email xác thực).  
+2. Đăng nhập, vào **Settings → API** (thanh sidebar), chấp nhận điều khoản và điền form (chi tiết dự án là “học tập - bài tập lớn” theo lời khuyên của TMDb).  
+3. Sau khi submit, bạn sẽ được cấp **API Key (v3)** và **Read Access Token (v4)**. TMDb khuyến khích dùng Bearer Token (v4) để không lộ key qua URL. 
+4. **Ghi chú bảo mật:** Đừng commit những key này lên GitHub công khai. Trong file `firebase-config.js`, bạn có thể để `const tmdb_api_key = "YOUR_KEY";` nhưng nhớ loại bỏ (hoặc dùng biến môi trường) khi chia sẻ code. TMDb không hỗ trợ ẩn hoàn toàn ở front-end – cách tốt nhất là hạn chế permisson trên token, nhưng vì ứng dụng chỉ đọc, bạn ít lo lắng. 
+ 
+Ví dụ lưu Bearer Token vào file `js/api/tmdb-api.js`:
+```js
+const TMDB_BASE_URL = "https://api.themoviedb.org/3";
+const TMDB_HEADERS = { "Authorization": "Bearer YOUR_READ_ACCESS_TOKEN" };
+ 
+export async function fetchTrending() {
+  const resp = await fetch(`${TMDB_BASE_URL}/trending/movie/day`, { headers: TMDB_HEADERS });
+  return resp.json();  // JSON chứa danh sách phim thịnh hành
+}
+```
+Hoặc dùng v3 key:
+```js
+const TMDB_API_KEY = "YOUR_API_KEY";
+export async function fetchTrending() {
+  const resp = await fetch(`${TMDB_BASE_URL}/trending/movie/day?api_key=${TMDB_API_KEY}`);
+  return resp.json();
+}
+```
+(TMDB **khuyên dùng Bearer token** và header để bảo mật hơn).
+ 
+### 4.2. Triển khai chức năng gọi API
+ 
+- **Phim thịnh hành (Trending):** Gọi endpoint `/trending/movie/day` để lấy mảng phim xu hướng. Hiển thị poster, tên, năm ra `index.html`. Ví dụ với fetch:
+  ```js
+  fetch(`${TMDB_BASE_URL}/trending/movie/day`, { headers: TMDB_HEADERS })
+    .then(res => res.json())
+    .then(data => {
+      data.results.forEach(movie => {
+        // Tạo thẻ hiển thị poster: https://image.tmdb.org/t/p/w500 + movie.poster_path
+        // Thêm vào container
+      });
+    });
+  ```
+- **Tìm kiếm phim:** Gọi `/search/movie?query=...` khi người dùng nhập vào ô tìm kiếm (trang movies.html). Dùng `fetch` và hiển thị kết quả tương tự, thêm debounce (chờ người dùng nhập xong hẳn mới gọi).
+- **Lọc phim:** Lấy danh sách thể loại phim (genres) qua `/genre/movie/list` (lưu mã thể loại). Cho phép chọn 1 hay nhiều thể loại, thêm tham số `with_genres` khi gọi `/discover/movie`.
+- **Chi tiết phim:** Khi click vào phim, qua trang `movie-detail.html?id=...`. Tại đó, từ `id` (có thể truyền qua query string) gọi `/movie/{id}`, `/movie/{id}/credits` để lấy diễn viên, `/movie/{id}/videos` để lấy trailer (YouTube).  
+  - Ví dụ:
+    ```js
+    const movieId = getParameterByName('id'); 
+    const details = await fetch(`${TMDB_BASE_URL}/movie/${movieId}`, { headers: TMDB_HEADERS }).then(r=>r.json());
+    const credits = await fetch(`${TMDB_BASE_URL}/movie/${movieId}/credits`, { headers: TMDB_HEADERS }).then(r=>r.json());
+    const videos = await fetch(`${TMDB_BASE_URL}/movie/${movieId}/videos`, { headers: TMDB_HEADERS }).then(r=>r.json());
+    ```
+    Hiển thị `details.overview`, các diễn viên chính (credits.cast), và nhúng video trailer YouTube (phần videos.results có `key` của video, bạn có thể tạo `<iframe>` YouTube).
+- **Hình ảnh phim:** TMDb cung cấp `poster_path` và `backdrop_path`; bạn cần nối với URL gốc: ví dụ `https://image.tmdb.org/t/p/w500` + `poster_path` để lấy ảnh. Tham khảo [11†L24-L32] về các kích thước ảnh. 
+ 
+Sử dụng **async/await** để code rõ ràng. Ví dụ trong `home.js`:
+```js
+import { fetchTrending } from './api/tmdb-api.js';
+ 
+async function displayTrending() {
+  try {
+    const data = await fetchTrending();
+    const movies = data.results;
+    // Chèn thẻ HTML cho từng phim
+  } catch (error) {
+    console.error("Lỗi fetch phim thịnh hành:", error);
+  }
+}
+displayTrending();
+```
+**Kiểm thử:** Sau khi viết code, chạy Live Server và kiểm tra console (Chrome DevTools) xem có lỗi không, và dữ liệu hiển thị đúng không.
+ 
+### 4.3. Lưu ý về API phim
+ 
+- **Giới hạn API:** TMDb miễn phí nhưng có rate limit (vài chục request/giây). Đừng gọi liên tục. Tối ưu: Lấy 1 trang kết quả rồi phân trang, hoặc cache tạm.
+- **Bảo mật key:** Không để API Key xuất hiện trong URL hoặc console log. Dùng Bearer token nếu có thể (ẩn trong header). TMDb *vẫn không thể hoàn toàn bí mật* vì client có token; nhưng để an toàn, tránh commit.
+- **Ghi công TMDb:** Thực hiện đúng yêu cầu của TMDb: ở footer hoặc trang thông tin (profile/about) ghi rõ **"This product uses the TMDB API but is not endorsed by TMDB"**. Có thể dùng logo TMDb (theo hướng dẫn về branding) nếu muốn.
+ 
+---
+ 
+## 5. Cấu hình Firebase
+ 
+Chúng ta dùng Firebase để **đăng ký/đăng nhập người dùng** và **lưu dữ liệu cá nhân (Watchlist, Watched, Ratings)**. Dưới đây là các bước:
+ 
+### 5.1. Tạo Firebase Project
+ 
+1. Truy cập [Firebase Console](https://console.firebase.google.com/). Đăng nhập Google.  
+2. **Create a project** (tên ví dụ `MovieHub`). Bỏ qua Analytics nếu muốn.  
+3. Chọn **Thêm ứng dụng Web** (`</>` icon). Nhập nickname (ví dụ "MovieHub Web"). Nhấn “Register app”.  
+4. Firebase sẽ cung cấp đoạn mã **config** (gồm apiKey, authDomain, projectId, …). Copy đoạn config đó.
+ 
+Trong `js/firebase/firebase-config.js`, khởi tạo Firebase:
+```js
+// firebase-config.js
+// Import (nếu dùng modules) hoặc script đã load ở HTML
+// https://firebase.google.com/docs/web/setup
+ 
+const firebaseConfig = {
+  apiKey: "AIza... (bạn lấy từ console)",
+  authDomain: "moviehub-xxxx.firebaseapp.com",
+  projectId: "moviehub-xxxx",
+  // ... các thông số khác
+};
+// Initialize Firebase
+firebase.initializeApp(firebaseConfig);
+```
+**Lưu ý:** Firebase config (thông số công khai) không phải là secret. Nhưng vẫn *không nên* commit lên GitHub công khai, mặc dù đây không phải key quản trị. Tuy nhiên, API key Google chỉ dùng client-side (phiên bản Web) thì không quá nguy hiểm, vì không thể tự ý dùng nó để đọc Firestore trừ khi bạn cũng lộ Rules. Nhưng nên cẩn thận.
+ 
+### 5.2. Bật Authentication
+ 
+- Trong Firebase Console, vào mục **Authentication → Sign-in method**. Bật **Email/Password** (Enable).
+- Trong **Authentication → Users**, có thể thêm thủ công user kiểm thử (tuy nhiên chúng ta sẽ viết trang register cho phép người dùng tự tạo).
+ 
+### 5.3. Tạo Firestore Database
+ 
+- Vào **Firestore Database**, chọn “Create database”.  
+- Chọn chế độ **Production mode** (sẽ tự động tạo rule cho người dùng xác thực được đọc/ghi của mình).  
+- Chọn location (ví dụ `us-central` hoặc gần VN như `asia-southeast2`).
+ 
+#### Thiết kế cấu trúc dữ liệu
+ 
+Đề xuất cấu trúc Collection/Document:
+```
+users/
+  └── {userId}/
+       ├── profile (document)
+       │    ├─ displayName
+       │    ├─ email
+       │    └─ createdAt (timestamp)
+       │
+       ├── watchlist (collection)
+       │    └── {movieId} (document)
+       │         ├─ title
+       │         ├─ posterPath
+       │         ├─ releaseDate
+       │         └─ addedAt (timestamp)
+       │
+       ├── watched (collection)
+       │    └── {movieId}
+       │         ├─ title
+       │         ├─ watchedAt (timestamp)
+       │
+       └── ratings (collection)
+             └── {movieId}
+                  ├─ rating (0-10)
+                  ├─ review (text)
+                  └─ updatedAt (timestamp)
+```
+- Mỗi user có một document `profile` lưu thông tin (có thể lặp email, displayName).
+- Collection `watchlist` chứa các phim user muốn xem, mỗi phim dùng `movieId` của TMDb làm ID document (đảm bảo không lặp). Tương tự `watched` và `ratings`.
+- **Luồng:** Khi user click “Thêm vào Watchlist”, script sẽ tạo document trong `users/{uid}/watchlist/{movieId}` với dữ liệu cơ bản. Để đánh dấu đã xem, thêm vào collection `watched`. Chấm điểm và nhận xét lưu trong `ratings`.
+ 
+### 5.4. Thiết lập Security Rules
+ 
+Mở tab **Rules** của Firestore. Sửa thành (bản cơ bản):
+```js
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Người dùng chỉ truy cập tài liệu của chính mình trong collection users
+    match /users/{userId}/{document=**} {
+      allow read, write: if request.auth != null 
+                         && request.auth.uid == userId;
+    }
+  }
+}
+```
+- Luồng `/{userId}` giúp phân chia dữ liệu. Rule trên cho phép **đọc/ghi** nếu người dùng đã đăng nhập (`request.auth != null`) và `uid` của họ trùng với `userId` trong đường dẫn tài liệu. Như vậy, user chỉ sửa dữ liệu của mình.
+- Không cho phép người lạ truy cập thông tin người khác.
+- Bạn có thể điều chỉnh thêm, ví dụ cho phép tất cả user đọc review công khai, hoặc chỉ cho user sở hữu sửa, nhưng ở mức cơ bản như trên là ổn cho bài tập.
+ 
+### 5.5. Viết mã Firebase Authentication
+ 
+Trong `js/firebase/auth.js`, viết các hàm sau (dùng Firebase JS SDK):
+ 
+- **register(email, password):** Sử dụng `createUserWithEmailAndPassword`. Ví dụ:
+  ```js
+  import { getAuth, createUserWithEmailAndPassword } from "firebase/auth";
+  const auth = getAuth();
+  async function register(email, password) {
+    try {
+      const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+      console.log("Đăng ký thành công:", userCredential.user.uid);
+    } catch (error) {
+      console.error("Lỗi đăng ký:", error);
+      throw error;
+    }
+  }
+  ```
+- **login(email, password):** Dùng `signInWithEmailAndPassword`:
+  ```js
+  import { getAuth, signInWithEmailAndPassword } from "firebase/auth";
+  async function login(email, password) {
+    try {
+      const userCredential = await signInWithEmailAndPassword(auth, email, password);
+      console.log("Đăng nhập thành công:", userCredential.user.uid);
+    } catch (error) {
+      console.error("Lỗi đăng nhập:", error);
+      throw error;
+    }
+  }
+  ```
+- **logout():** Dùng `signOut(auth)`.
+- **onAuthStateChanged:** Thiết lập listener để kiểm tra trạng thái đăng nhập. Ví dụ:
+  ```js
+  import { onAuthStateChanged } from "firebase/auth";
+  onAuthStateChanged(auth, (user) => {
+    if (user) {
+      console.log("User đăng nhập:", user.uid);
+      // có thể gọi hàm load dữ liệu cá nhân
+    } else {
+      console.log("User đã đăng xuất");
+      // chuyển về trang login nếu cần
+    }
+  });
+  ```
+  
+Trong trang `register.html` và `login.html`, tạo form HTML (Email, Password, nút Submit). Bắt sự kiện submit form, gọi `register()` hoặc `login()` tương ứng. Ví dụ trong `register.js`:
+```js
+document.getElementById('register-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const email = e.target.email.value;
+  const password = e.target.password.value;
+  try {
+    await register(email, password);
+    alert("Đăng ký thành công!");
+    window.location.href = "index.html";
+  } catch (err) {
+    alert("Lỗi: " + err.message);
+  }
+});
+```
+ 
+**Kiểm thử:** Sau khi viết, mở `register.html` thử tạo tài khoản. Vào Firebase Console xem mục **Authentication → Users** có thêm user mới. Đảm bảo form có validation cơ bản (chưa nhập email, password quá ngắn, v.v.).
+ 
+### 5.6. Lưu/đọc dữ liệu Firestore
+ 
+Trong `js/firebase/firestore.js`, viết các hàm để quản lý Watchlist, Watched và Ratings. Ví dụ sử dụng SDK modular:
+ 
+```js
+import { getFirestore, doc, setDoc, deleteDoc, getDocs, collection } from "firebase/firestore";
+const db = getFirestore();
+ 
+async function addToWatchlist(userId, movie) {
+  // movie: đối tượng chứa movieId, title, posterPath, ...
+  const docRef = doc(db, "users", userId, "watchlist", movie.id.toString());
+  await setDoc(docRef, {
+    title: movie.title,
+    posterPath: movie.poster_path,
+    addedAt: new Date()
+  });
+}
+ 
+async function removeFromWatchlist(userId, movieId) {
+  const docRef = doc(db, "users", userId, "watchlist", movieId.toString());
+  await deleteDoc(docRef);
+}
+ 
+async function getWatchlist(userId) {
+  const col = collection(db, "users", userId, "watchlist");
+  const snapshot = await getDocs(col);
+  return snapshot.docs.map(doc => doc.data());
+}
+```
+ 
+Tương tự cho `addToWatched`, `removeFromWatched`, `addRating`, etc.
+ 
+**Chú ý:** `userId` ở đây là `auth.currentUser.uid`. Luôn kiểm tra `if (auth.currentUser)` trước khi đọc/ghi.
+ 
+Sau khi viết, kiểm thử:
+- Đăng nhập, gọi hàm thêm `addToWatchlist(uid, {...})` (có thể console log hoặc gọi từ trang watchlist.html). 
+- Vào Firestore Console xem có document trong `users/{yourUid}/watchlist`.
+ 
+Dù bạn dùng Firebase JS SDK qua CDN, cách thao tác tương tự (chỉ khác import).
+ 
+---
+ 
+## 6. Thiết kế giao diện và layout
+ 
+### 6.1. Bố cục chung
+ 
+Xác định phong cách chung (ví dụ nền tối với poster nổi bật, hoặc sáng với màu nổi). Sử dụng Bootstrap Grid và Flexbox để bố trí responsive.
+ 
+- **Navbar:** Thanh điều hướng trên cùng, có logo/trang chủ, các link: Home, Khám phá phim, Watchlist, Watched, Recommendations, Profile (khi đã login). Tùy trạng thái login, hiển thị link “Login/Register” hoặc “Logout”. 
+- **Footer:** Có thể thêm thông tin credit (như TMDb attribution, tên nhóm, năm). 
+- **Movie Card:** Thẻ hiển thị poster phim và tên (có thể overlay rating, nút “Chi tiết” hoặc action button).
+- **Forms:** Thanh tìm kiếm, dropdown thể loại/năm trên trang khám phá (`movies.html`).
+ 
+**Responsive:** Dùng *CSS Flexbox/Grid* hoặc Bootstrap Grid:
+- Trên Desktop (≥1024px): hiển thị nhiều cột (card phim theo hàng có 4-6 cột tùy). 
+- Trên Mobile (≤480px): cột chạm (mobile) 1-2 cột, thanh menu chuyển thành hamburger (Bootstrap Navbar).
+- Tất cả các trang phải thử trên trình duyệt di động (hoặc DevTools Device emulation) để đảm bảo hiển thị tốt.
+ 
+### 6.2. CSS chung (`global.css`)
+ 
+- Đặt font toàn trang (ví dụ `font-family: 'Roboto', sans-serif;`) và background mặc định.
+- Định nghĩa **theme màu**: màu primary (dùng cho navbar, nút), màu text, màu link, v.v.
+- Cài đặt margin/padding cơ bản cho thẻ như `body { margin: 0; }`.
+ 
+Ví dụ:
+```css
+body {
+  font-family: 'Roboto', sans-serif;
+  background-color: #121212;
+  color: #f5f5f5;
+}
+a {
+  color: #03a9f4;
+}
+```
+- Đặt `.container` và `.row` của Bootstrap, nhưng nếu cần có thêm padding, margin.
+ 
+### 6.3. Styles các thành phần
+ 
+Trong `components.css`:
+- `.navbar-custom { background-color: #1e1e1e; }` (nếu muốn màu tối).
+- `.movie-card { margin: 15px; }`; `.movie-card img { width: 100%; }`.
+- `.btn-action { background-color: #03a9f4; color: #fff; }` (style cho button thêm/xóa).
+- `.footer { text-align: center; padding: 20px; color: #bbb; }`.
+ 
+Trong `responsive.css`:
+```css
+@media (max-width: 480px) {
+  .movie-card { margin: 8px; }
+  .navbar-brand { font-size: 20px; }
+  /* Điều chỉnh typography, cỡ chữ để dễ đọc trên mobile */
+}
+```
+Kiểm thử **responsive**: Mỗi khi thay đổi CSS, mở DevTools F12, chọn Device Mobile (480px), xem trang có bị vỡ layout không.
+ 
+### 6.4. Thành phần tái sử dụng
+ 
+- **Navbar:** Viết trong `js/components/navbar.js` một hàm tạo navbar (có thể dùng template literal HTML). Hoặc viết trực tiếp HTML trong mỗi file nhưng cách tốt là tận dụng JavaScript để chèn, tránh lặp.
+- **Footer:** Tương tự `footer.js`.
+- **Movie Card:** Hàm tạo card, nhận dữ liệu phim. Ví dụ:
+  ```js
+  function createMovieCard(movie) {
+    return `
+      <div class="card movie-card">
+        <img class="card-img-top" src="https://image.tmdb.org/t/p/w500/${movie.poster_path}" alt="${movie.title}">
+        <div class="card-body">
+          <h5 class="card-title">${movie.title}</h5>
+          <button class="btn btn-primary btn-view" data-id="${movie.id}">Chi tiết</button>
+        </div>
+      </div>`;
+  }
+  ```
+  Sau đó trên trang, dùng `document.querySelector('#movie-list').innerHTML += createMovieCard(movie)` để thêm.
+- **Notifications:** Hàm show thông báo (thanh Toast, hoặc alert), dùng để báo lỗi.
+ 
+Nhớ **chạy thử** phần UI: viết một số HTML thử (ví dụ trong `index.html` tạm thêm `<div id="movie-list" class="row"></div>`), gọi `createMovieCard` với dữ liệu mẫu để xem card hiển thị. 
+ 
+Nếu bạn dùng Bootstrap 4, sử dụng class như `col-md-3` cho 4 cột trên desktop; nếu Bootstrap 5, tương tự.
+ 
+---
+ 
+## 7. Triển khai các trang chức năng
+ 
+Dưới đây là tóm tắt nội dung từng trang, bạn sẽ dần hoàn thiện theo trình tự. Mỗi trang cần kết hợp HTML (nội dung tĩnh), CSS, và JS (xử lý tương tác/API).
+ 
+### 7.1. `index.html` – Trang chủ phim thịnh hành
+ 
+- **Ý tưởng:** Hiển thị danh sách **phim thịnh hành (trending)** ngày hoặc tuần từ TMDb.
+- **Content:** 
+  - Navbar + Footer chung.
+  - Tiêu đề trang (ví dụ: “Phim thịnh hành”).
+  - Một container chứa các **movie card** (tạo từ `fetchTrending()` ở bước trước). Sử dụng Bootstrap Grid để hiển thị hàng ngang.
+- **JS (`home.js`):** 
+  1. Gọi `fetchTrending()` và lấy `results`.
+  2. Tạo card cho mỗi phim rồi append vào container.
+  3. Bắt sự kiện click nút “Chi tiết” hoặc chính card, chuyển sang `movie-detail.html?id={movieId}`.
+ 
+### 7.2. `login.html` và `register.html`
+ 
+- **Nội dung:**
+  - Form đơn giản gồm 2 trường: Email (type=email), Password (type=password), và nút Submit.
+  - Link chuyển trang: “Chưa có tài khoản? Đăng ký” (dẫn đến register.html) và ngược lại.
+- **JS (`login.js`, `register.js`):**
+  - Bắt sự kiện submit form (như ví dụ ở phần 5.5). 
+  - Gọi hàm `login(email,password)` hoặc `register(email,password)` đã viết trong `auth.js`. 
+  - Sau khi thành công, chuyển hướng (`window.location.href = 'index.html'`).
+  - Xử lý lỗi (ví dụ email đã dùng hoặc sai mật khẩu) và báo alert.
+  - **Lưu ý bảo mật:** Luôn validate form: email hợp lệ, password >=6 ký tự.  
+- **Kiểm thử:** Tạo vài tài khoản, đăng nhập/đăng ký, xem trạng thái auth (console log hoặc cập nhật UI – ví dụ hiển thị tên user).
+ 
+### 7.3. `movies.html` – Tìm kiếm & lọc phim
+ 
+- **Content:** 
+  - Một thanh tìm kiếm (input text + nút).
+  - Hai dropdown (thể loại, năm). Có thể lấy dữ liệu `genre/movie/list` để điền thể loại. Năm có thể là range (vd. 2000-2025).
+  - Kết quả hiển thị dưới dạng movie cards (giống index), update mỗi khi tìm/lọc.
+- **JS (`movies.js`):**
+  - Lấy danh sách thể loại khi load trang (có thể cache cục bộ). 
+  - Bắt sự kiện tìm kiếm: khi người dùng nhập xong và nhấn tìm, gọi `/search/movie` với query. Kết hợp với lọc genre/year nếu có.
+  - Bắt sự kiện chọn thể loại/năm: khi thay đổi, gọi `/discover/movie` với param `with_genres` hoặc `primary_release_year` tùy.
+  - Dùng debounce để tránh gọi API quá nhanh khi gõ.
+  - Hiển thị kết quả (dùng `createMovieCard`).
+- **Ví dụ fetch search:** 
+  ```js
+  const query = inputElement.value.trim();
+  if (query) {
+    const resp = await fetch(`${TMDB_BASE_URL}/search/movie?query=${encodeURIComponent(query)}`, { headers: TMDB_HEADERS });
+    const data = await resp.json();
+    displayMovies(data.results);
+  }
+  ```
+- **Kiểm thử:** Thử tìm “Batman”, lọc thể loại Action, v.v.
+ 
+### 7.4. `movie-detail.html` – Chi tiết phim & trailer
+ 
+- **URL:** Mỗi phim từ index/movies dẫn đến `movie-detail.html?id={id}`. Phân tích `id` từ `location.search`.
+- **Content:** 
+  - Poster to, tiêu đề, năm phát hành, điểm đánh giá (TMDb dùng `vote_average`).
+  - Tóm tắt (overview), danh sách diễn viên chính (có thể liệt kê 5 diễn viên đầu).
+  - Trailer (nhúng `<iframe>` YouTube). Tìm video có `type=Trailer` và site `YouTube` từ `/movie/{id}/videos`.
+  - **Nút tương tác:** "Thêm vào Watchlist", "Xóa khỏi Watchlist", "Đã xem / Đánh dấu xem", "Chấm điểm" (nếu phim đã xem). Tùy trạng thái trong Firestore (nếu user đã thêm).
+- **JS (`movie-detail.js`):**
+  1. Lấy `movieId` từ URL.
+  2. Gọi TMDb API lấy chi tiết, credits, videos như đã hướng dẫn.
+  3. Hiển thị thông tin.
+  4. Kiểm tra Firestore xem phim đã có trong `watchlist` hoặc `watched` không, để đổi nút tương ứng (thêm vs xóa).
+  5. Bắt sự kiện nút: 
+     - Nếu nhấn “Thêm Watchlist”, gọi `addToWatchlist(uid, movieData)`, chuyển nút thành “Đã thêm”.  
+     - Nếu nhấn “Đã xem” thì thêm vào `watched`; sau đó chuyển nút thành “Xóa đã xem” hoặc cho phép chấm điểm (mở thêm form chấm điểm).
+     - Chấm điểm: form nhập số (1-10) và text cho `rating` và `review`. Khi submit, lưu vào `users/{uid}/ratings/{movieId}` với `rating` và `review`.
+     - Xóa cũng gọi các hàm tương ứng trong `firestore.js`.
+- **Ví dụ nhúng trailer:** 
+  ```js
+  const trailer = videos.results.find(v => v.type === "Trailer" && v.site === "YouTube");
+  if (trailer) {
+    const iframe = document.createElement('iframe');
+    iframe.width = 640; iframe.height = 360;
+    iframe.src = `https://www.youtube.com/embed/${trailer.key}`;
+    document.getElementById('trailer-container').appendChild(iframe);
+  }
+  ```
+- **Kiểm thử:** Kiểm tra `movie-detail.html?id=299534` (ví dụ phim Avengers: Endgame) có tải đúng, nút thêm/xóa hoạt động và dữ liệu được lưu ở Firestore.
+ 
+### 7.5. `watchlist.html` – Danh sách phim muốn xem
+ 
+- **Ý tưởng:** Hiển thị phim mà user đã thêm (trong `users/{uid}/watchlist`).
+- **Content:** 
+  - Danh sách movie cards (dựa trên dữ liệu từ Firestore). Mỗi card có ảnh, title, nút “Xóa” (remove from watchlist), và nút “Chi tiết”.
+- **JS (`watchlist.js`):**
+  1. Khi load trang và user đã đăng nhập (`onAuthStateChanged`), gọi `getWatchlist(uid)`.
+  2. Với mỗi phim, hiển thị card (có thể tái sử dụng `createMovieCard` nhưng thêm nút Xóa).
+  3. Bắt sự kiện nút Xóa: `removeFromWatchlist(uid, movieId)`, và remove card khỏi DOM.
+- **Check empty:** Nếu danh sách rỗng, hiển thị thông báo “Watchlist của bạn trống”.
+ 
+### 7.6. `watched.html` – Phim đã xem và chấm điểm
+ 
+- **Content:** 
+  - Danh sách phim đã xem (`watched` collection) với chức năng chấm điểm. 
+  - Mỗi item: poster, tiêu đề, nút “Xóa” (đã xem), và cho phép nhập điểm (1-10) + nhận xét nếu chưa có, hoặc hiển thị điểm/nội dung đã chấm.
+- **JS (`watched.js`):**
+  1. Khi load, lấy danh sách `watched` từ Firestore. Hiển thị card kèm nút “Chấm điểm” (nếu chưa có trong ratings) hoặc “Cập nhật điểm” (nếu đã chấm).
+  2. Bắt sự kiện: mở form popup (hoặc form inline) để nhập điểm và review. Gọi `setDoc` vào `ratings` collection.
+  3. Cập nhật hiển thị điểm sau khi lưu.
+- **Lưu ý:** `ratings` lưu điểm của user, có thể liên kết đến phim (dùng `movieId` là ID tài liệu, như đã thiết kế).
+ 
+### 7.7. `recommendations.html` – Gợi ý phim theo gu
+ 
+- **Ý tưởng:** Có thể dựa trên thể loại yêu thích hoặc phim người dùng đã xem.
+- **Cách làm đơn giản:** Lấy danh sách thể loại của các phim user đã xem (thu thập từ Firestore hoặc từ lời suggest), rồi gọi TMDb `/discover/movie?with_genres=...` để lấy phim cùng thể loại.
+- **Content:** Hiển thị các phim gợi ý trong dạng movie card.
+- **JS (`recommendations.js`):** Triển khai logic tùy theo độ phức tạp mong muốn. Ví dụ:
+  ```js
+  // Giả sử đã có mảng genresUserLikes (từ watched hoặc ratings)
+  if (genresUserLikes.length > 0) {
+    const genreId = genresUserLikes[0]; 
+    const resp = await fetch(`${TMDB_BASE_URL}/discover/movie?with_genres=${genreId}`, { headers: TMDB_HEADERS });
+    const data = await resp.json();
+    displayMovies(data.results);
+  }
+  ```
+- Hoặc gợi ý phim liên quan khi xem chi tiết (TMDb có endpoint `/movie/{id}/recommendations`).
+- Thực tế tính năng này có thể làm đơn giản nếu thời gian hạn chế: chỉ lấy `/trending` thêm một lần nữa hoặc `/recommendations` từ TMDb.
+ 
+### 7.8. `profile.html` – Hồ sơ & thống kê
+ 
+- **Content:** 
+  - Hiển thị thông tin user (từ `profile` doc), như tên/email. (Bạn có thể cho phép user chỉnh tên hiển thị và lưu lại Firestore).  
+  - Thống kê: 
+    - Tổng số phim đã xem, phim trong Watchlist. 
+    - Biểu đồ hoặc danh sách thể loại yêu thích (ví dụ đếm thể loại phim đã xem nhiều nhất).  
+    - Có thể hiển thị các đánh giá (có thể không cần).
+- **JS (`profile.js`):** 
+  - Lấy thông tin user từ `profile` (trong Firestore hoặc từ user object của Auth). 
+  - Tính toán thống kê: đếm phần tử trong các collection đã xem, watchlist.
+  - Phân tích thể loại: có thể lưu mỗi phim xem thuộc thể loại nào và đếm (hoặc lấy từ cache TMDb).
+- **Giao diện:** Sử dụng biểu đồ đơn giản hoặc danh sách.
+ 
+Với mỗi trang, sau khi viết xong, bạn nên **chạy thử**: đảm bảo không có lỗi console, dữ liệu hiển thị đúng, và tương tác (click, thêm/xóa) hoạt động đúng.
+ 
+---
+ 
+## 8. Các lưu ý và kiểm tra cuối
+ 
+- **Xử lý lỗi:** Bất kỳ khi nào gọi API (TMDb hay Firestore) có thể lỗi (mất mạng, vượt quota, chưa login), cần `try/catch` và thông báo cho người dùng. Ví dụ, nếu chưa login mà vào watchlist, có thể redirect về login.
+- **Bảo mật:** 
+  - Không bỏ key hoặc config lên GitHub công khai.  
+  - Sử dụng Firebase Security Rules đã nêu để bảo vệ dữ liệu (user chỉ được sửa của mình).  
+  - TMDb API key/Token vẫn ở client; TMDb cho phép vì là read-only. Đảm bảo chạy HTTPS (SSL) để tăng bảo mật (Live Server mặc định dùng `http://127.0.0.1`, nhưng sản phẩm thực tế nên deploy SSL).
+- **Responsive:** Kiểm tra lại với **Chrome DevTools** (mức độ Mobile, Tablet). Không để phần tử tràn khung. 
+- **Tốc độ:** Sử dụng lazy loading nếu trang dài (trailer không load tự động, chỉ khi scroll gần), và throttle tìm kiếm (debounce). Hạn chế gọi API nhiều.
+- **Lưu trữ:** Có thể dùng `localStorage` để cache bộ nhớ đệm (ví dụ lưu danh sách genre để không gọi TMDb lại mỗi lần).  
+- **Tài liệu:** Viết file `README.md` ngắn gọn (mô tả dự án, cách chạy, lập trình viên), chuẩn bị slide/bài thuyết trình.
+ 
+---
+ 
+## 9. Tài liệu tham khảo
+ 
+- Hướng dẫn chính thức TMDb API và điều khoản: free, cần credit.  
+- So sánh TMDb vs OMDb (miễn phí, giới hạn 1000 ngày): TMDb dữ liệu phong phú, OMDb đơn giản (theo IMDb).  
+- Hướng dẫn Firebase Web (Auth, Firestore): (Google Firebase docs). Ví dụ, sử dụng `createUserWithEmailAndPassword` cho register, `signInWithEmailAndPassword` cho login; và thiết lập security rules cho Auth+Firestore.  
+- Ví dụ gọi TMDb API bằng fetch (JS) có trong tài liệu tương tự: fetch với Bearer token.  
+ 
+Mỗi khi có thông tin từ tài liệu trên, mình đã trích dẫn ở trên. Bạn nên đọc qua các trang tài liệu đó để hiểu rõ thao tác và tuân thủ chính sách (đặc biệt là TMDb attribution và Firebase security).
+ 
+**Giờ bạn đã có lộ trình chi tiết**: từ tạo folder, kết nối các thư viện, đến viết code cho từng chức năng. Hãy làm theo từng bước, kiểm thử sau mỗi phần để đảm bảo mọi thứ hoạt động như mong đợi. Chúc bạn thành công với dự án MovieHub!
