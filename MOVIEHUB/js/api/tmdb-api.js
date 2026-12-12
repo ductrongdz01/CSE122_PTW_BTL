@@ -19,3 +19,20 @@ async function callTmdb(path, params = {}) {
 export function fetchTrending() {
   return callTmdb('/trending/movie/day');
 }
+
+export function fetchGenres() {
+  return callTmdb('/genre/movie/list');
+}
+
+export function searchMovies(query, page = 1, year = '') {
+  const params = { query, page };
+  if (year) params.primary_release_year = year;
+  return callTmdb('/search/movie', params);
+}
+
+export function discoverMovies(genreId = '', year = '', page = 1) {
+  const params = { page, sort_by: 'popularity.desc' };
+  if (genreId) params.with_genres = genreId;
+  if (year) params.primary_release_year = year;
+  return callTmdb('/discover/movie', params);
+}
