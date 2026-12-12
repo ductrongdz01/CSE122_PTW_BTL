@@ -1,2 +1,13 @@
 .navbar-custom { background-color: var(--color-surface); }
 .footer { background-color: var(--color-surface); color: #bbb; }
+
+.movie-card {
+  background-color: var(--color-surface);
+  border: none;
+  color: var(--color-text);
+  overflow: hidden;
+  transition: transform 0.2s;
+}
+.movie-card:hover { transform: translateY(-5px); }
+.movie-card img { aspect-ratio: 2 / 3; object-fit: cover; }
+.movie-card .card-title { font-size: 0.9rem; }
