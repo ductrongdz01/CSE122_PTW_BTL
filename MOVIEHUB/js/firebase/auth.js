@@ -43,3 +43,19 @@ export function getAuthErrorMessage(error) {
   };
   return messages[error.code] || 'Có lỗi xảy ra: ' + error.message;
 }
+
+// Dùng cho các trang cần đăng nhập: chưa đăng nhập thì chuyển về login
+export function requireLogin(callback) {
+  onAuthStateChanged(auth, (user) => {
+    if (!user) {
+      window.location.href = 'login.html';
+      return;
+    }
+    callback(user);
+  });
+}
+
+export async function updateDisplayName(user, name) {
+  await updateProfile(user, { displayName: name });
+  await setDoc(doc(db, 'users', user.uid), { displayName: name }, { merge: true });
+}

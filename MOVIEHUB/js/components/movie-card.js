@@ -5,7 +5,7 @@ export function createMovieCard(movie) {
     ? IMAGE_URL + movie.poster_path
     : 'assets/images/no_image.jpg';
   const year = movie.release_date ? movie.release_date.slice(0, 4) : 'N/A';
-  const rating = movie.vote_average ? movie.vote_average.toFixed(1) : '0.0';
+  const rating = movie.vote_average ? ' · ⭐ ' + movie.vote_average.toFixed(1) : '';
 
   const col = document.createElement('div');
   col.className = 'col-6 col-md-4 col-lg-3 col-xl-2 mb-4';
@@ -16,7 +16,7 @@ export function createMovieCard(movie) {
       </a>
       <div class="card-body p-2">
         <h6 class="card-title mb-1"></h6>
-        <small class="text-secondary">${year} · ⭐ ${rating}</small>
+        <small class="text-secondary">${year}${rating}</small>
       </div>
     </div>`;
 

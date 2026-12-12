@@ -36,3 +36,16 @@ export function discoverMovies(genreId = '', year = '', page = 1) {
   if (year) params.primary_release_year = year;
   return callTmdb('/discover/movie', params);
 }
+
+export function fetchMovieDetails(id) {
+  return callTmdb(`/movie/${id}`);
+}
+
+export function fetchCredits(id) {
+  return callTmdb(`/movie/${id}/credits`);
+}
+
+// Trailer thường chỉ có bản tiếng Anh nên đổi ngôn ngữ cho riêng hàm này
+export function fetchVideos(id) {
+  return callTmdb(`/movie/${id}/videos`, { language: 'en-US' });
+}

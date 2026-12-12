@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MovieHub - Hồ sơ</title>
+
+  <!-- Bootstrap 5.3.3 CSS -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+  <!-- CSS tự viết (nằm SAU Bootstrap để ghi đè được) -->
+  <link rel="stylesheet" href="css/global.css">
+  <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/responsive.css">
+</head>
+<body>
+  <div id="navbar"></div>
+
+  <main class="container py-4">
+    <h1 class="mb-4">Hồ sơ của tôi</h1>
+    <div id="message"></div>
+
+    <div class="row g-4">
+      <!-- Thông tin tài khoản -->
+      <div class="col-md-5">
+        <div class="card bg-dark text-light h-100">
+          <div class="card-body">
+            <h5 class="card-title">Tài khoản</h5>
+            <p class="mb-3">Email: <span id="user-email"></span></p>
+            <form id="name-form" novalidate>
+              <label class="form-label" for="name-input">Tên hiển thị</label>
+              <div class="input-group">
+                <input class="form-control" id="name-input" type="text">
+                <button class="btn btn-danger" type="submit">Lưu</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </div>
+
+      <!-- Thống kê -->
+      <div class="col-md-7">
+        <div class="card bg-dark text-light h-100">
+          <div class="card-body">
+            <h5 class="card-title">Thống kê</h5>
+            <div class="row text-center mb-3">
+              <div class="col-4"><div class="fs-2 fw-bold" id="stat-watched">0</div><small>Đã xem</small></div>
+              <div class="col-4"><div class="fs-2 fw-bold" id="stat-watchlist">0</div><small>Watchlist</small></div>
+              <div class="col-4"><div class="fs-2 fw-bold" id="stat-avg">-</div><small>Điểm trung bình</small></div>
+            </div>
+            <h6>Thể loại yêu thích</h6>
+            <div id="genre-stats"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <div id="footer"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script type="module" src="js/pages/profile.js"></script>
+</body>
+</html>

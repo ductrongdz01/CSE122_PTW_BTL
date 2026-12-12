@@ -1,0 +1,23 @@
+/* Tablet và nhỏ hơn (dưới 992px): navbar đã gập thành hamburger */
+@media (max-width: 991.98px) {
+  #auth-area {
+    margin-top: 0.75rem;
+    flex-wrap: wrap;
+  }
+  .navbar-nav { padding-top: 0.5rem; }
+}
+
+/* Mobile (dưới 576px) */
+@media (max-width: 575.98px) {
+  main.container { padding-left: 1rem; padding-right: 1rem; }
+  h1 { font-size: 1.5rem; }
+  .movie-card .card-title { font-size: 0.8rem; }
+  .movie-card .btn { font-size: 0.75rem; }
+  #auth-area .btn { flex: 1; }          /* nút đăng nhập/đăng ký rộng đều */
+  #load-more { width: 100%; }
+}
+
+/* Màn hình lớn (từ 1400px) */
+@media (min-width: 1400px) {
+  main.container { max-width: 1320px; }
+}
